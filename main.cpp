@@ -1,56 +1,20 @@
 #include <iostream>
-
 #include <tesseract/baseapi.h>
 #include <leptonica/allheaders.h>
+#include <QApplication>
+#include "MainWindow.hpp"
 
 ////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
-int main()
+
+
+int main(int argc, char* argv[])
 {
-    // Create OCR engine
-    tesseract::TessBaseAPI ocr;
+    QApplication app(argc, argv);
 
-    // IMPORTANT:
-    // Adjust this path to YOUR vcpkg install location
-    const char* tessdataPath =
-        "C:/dev/vcpkg/installed/x64-windows/share/tessdata";
+    MainWindow window;
+    window.resize(1000, 700);
+    window.show();
 
-    // Initialize English OCR
-    if( ocr.Init( tessdataPath, "eng" ) )
-    {
-        std::cerr << "Failed to initialize Tesseract.\n";
-        return -1;
-    }
-
-    // Load image
-    Pix* image = pixRead( "scan.png" );
-
-    if( !image )
-    {
-        std::cerr << "Failed to load image.\n";
-        return -1;
-    }
-
-    // Send image to Tesseract
-    ocr.SetImage( image );
-
-    // Run OCR
-    char* extractedText = ocr.GetUTF8Text();
-
-    if( extractedText )
-    {
-        std::cout << "===== OCR RESULT =====\n\n";
-        std::cout << extractedText << "\n";
-
-        delete[] extractedText;
-    }
-    else
-    {
-        std::cerr << "OCR failed.\n";
-    }
-
-    // Cleanup
-    pixDestroy( &image );
-
-    return 0;
+    return app.exec();
 }
