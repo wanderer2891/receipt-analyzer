@@ -21,6 +21,10 @@ private:
     void createMenus();
     void displayImage(const QString& imagePath);
     void runOcr(const QString& imagePath);
+    void saveRawOcrResult(
+        const QString& imagePath,
+        const QString& rawOcrText
+    );
 
 private:
     QLabel* imageLabel = nullptr;

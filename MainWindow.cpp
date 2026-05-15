@@ -8,6 +8,15 @@
 #include <QPixmap>
 #include <QTextEdit>
 #include <QDockWidget>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSettings>
 
 #include <iostream>
 
@@ -55,10 +64,20 @@ void MainWindow::createMenus()
 ////////////////////////////////////////////////////////////////////////////////
 void MainWindow::loadImage()
 {
+    QSettings settings(
+        "ReceiptAnalyzer",
+        "ReceiptAnalyzerApp"
+    );
+
+    const QString lastReceiptImageDir = settings.value(
+        "lastReceiptImageDir",
+        QDir::homePath()
+    ).toString();
+
     const QString imagePath = QFileDialog::getOpenFileName(
         this,
         "Open Receipt Image",
-        QString(),
+        lastReceiptImageDir,
         "Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff);;All Files (*.*)"
     );
 
@@ -66,6 +85,13 @@ void MainWindow::loadImage()
     {
         return;
     }
+
+    const QFileInfo imageFileInfo(imagePath);
+
+    settings.setValue(
+        "lastReceiptImageDir",
+        imageFileInfo.absolutePath()
+    );
 
     displayImage(imagePath);
 
@@ -152,6 +178,8 @@ void MainWindow::runOcr(const QString& imagePath)
 
     pixDestroy(&image);
 
+    saveRawOcrResult(imagePath, extractedText);
+
     if(extractedText.trimmed().isEmpty())
     {
         QMessageBox::information(
@@ -170,4 +198,74 @@ void MainWindow::runOcr(const QString& imagePath)
     dock->setWidget(textEdit);
 
     addDockWidget(Qt::RightDockWidgetArea, dock);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+void MainWindow::saveRawOcrResult(
+    const QString& imagePath,
+    const QString& rawOcrText
+)
+{
+    const QString appDir = QCoreApplication::applicationDirPath();
+
+    QDir rawProcessingDir(appDir + "/raw_processing");
+
+    if(!rawProcessingDir.exists())
+    {
+        if(!rawProcessingDir.mkpath("."))
+        {
+            QMessageBox::warning(
+                this,
+                "Save Error",
+                "Could not create raw_processing directory."
+            );
+            return;
+        }
+    }
+
+    const QFileInfo imageFileInfo(imagePath);
+
+    const QString timestamp =
+        QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss_zzz");
+
+    const QString jsonFileName =
+        imageFileInfo.completeBaseName()
+        + "_"
+        + timestamp
+        + ".json";
+
+    const QString jsonFilePath = rawProcessingDir.filePath(jsonFileName);
+
+    QJsonObject root;
+    root["receipt_scan_path"] = imagePath;
+    root["ocr_raw_text"] = rawOcrText;
+
+    QJsonArray rawLines;
+
+    const QStringList lines = rawOcrText.split('\n');
+
+    for(const QString& line : lines)
+    {
+        rawLines.append(line);
+    }
+
+    root["ocr_raw_lines"] = rawLines;
+
+    QJsonDocument document(root);
+
+    QFile file(jsonFilePath);
+
+    if(!file.open(QIODevice::WriteOnly | QIODevice::Text))
+    {
+        QMessageBox::warning(
+            this,
+            "Save Error",
+            "Could not write OCR JSON file:\n" + jsonFilePath
+        );
+        return;
+    }
+
+    file.write(document.toJson(QJsonDocument::Indented));
+    file.close();
 }
